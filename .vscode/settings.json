@@ -26,6 +26,9 @@
     ],
     "latex-workshop.latex.autoBuild.run": "onSave",
     "latex-workshop.latex.rootFile.useSubFile": false,
+    "latex-workshop.message.latexlog.exclude": [
+        "^Package zjgsuthesis Info: Detected (system|fontset|CJK font):"
+    ],
     "latex-workshop.latex.clean.fileTypes": [
         "*.aux",
         "*.bbl",
