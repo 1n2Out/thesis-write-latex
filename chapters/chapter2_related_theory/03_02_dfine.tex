@@ -1,0 +1,19 @@
+% !TeX root = ../../main.tex
+\subsection{D-FINE 网络架构及关键机制}
+
+D-FINE 是面向实时检测的 DETR 系列模型，其设计重点是在端到端检测框架内改进边界框定位。图~\ref{TODO_FIG} 展示了从图像特征提取到检测结果输出的整体流程\cite{TODO_CITE}。骨干网络提取不同空间分辨率的图像特征，编码器融合多尺度信息，Transformer 解码器逐层更新目标查询，并输出类别得分和边界框。解码器中的目标门控层（Target Gating Layer）加权融合查询特征与交叉注意力提取的图像信息。首层解码器同时生成初始边界框与偏移分布，后续各层以同一初始框为参照，更新偏移分布以细化边界框\cite{TODO_CITE}。
+
+细粒度分布精细化（Fine-grained Distribution Refinement，FDR）将参考框上、下、左、右四条边的偏移分别表示为离散概率分布。每条边的分布给出各候选偏移的概率，因而可以保留单一坐标值无法表示的定位不确定性。对于边 \(e\)，设 \(\mathbf{z}_{e}^{(\ell-1)}\) 为上一解码层对各候选偏移的未归一化得分，\(\Delta\mathbf{z}_{e}^{(\ell)}\) 为当前层预测的得分增量。当前层的概率向量 \(\mathbf{p}_{e}^{(\ell)}\) 及相对偏移估计 \(\hat{\delta}_{e}^{(\ell)}\) 可写为\cite{TODO_CITE}
+\begin{equation}
+    \begin{aligned}
+        \mathbf{p}_{e}^{(\ell)}
+        &= \operatorname{softmax}
+        \bigl(\mathbf{z}_{e}^{(\ell-1)}+\Delta\mathbf{z}_{e}^{(\ell)}\bigr), \\
+        \hat{\delta}_{e}^{(\ell)}
+        &= \sum_{k=1}^{K} p_{e,k}^{(\ell)}\delta_k .
+    \end{aligned}
+    \label{eq:chapter2-dfine-fdr}
+\end{equation}
+式~\eqref{eq:chapter2-dfine-fdr} 中，\(K\) 为候选偏移数量，\(\delta_k\) 和 \(p_{e,k}^{(\ell)}\) 分别为第 \(k\) 个候选偏移的值及其概率。候选偏移在零附近的间隔较小，在远离零的位置间隔较大，以兼顾小幅修正的分辨率和较大偏差的调整范围。计算所得的相对偏移按参考框的高或宽缩放，用于修正各条边的位置。训练时，细粒度定位损失（Fine-Grained Localization，FGL）根据真实偏移在相邻两个候选值之间的位置分配监督权重，使预测分布向真实偏移靠近\cite{TODO_CITE}。
+
+同一真实目标在不同解码层可能匹配到不同的查询。全局最优定位自蒸馏（Global Optimal Localization Self-Distillation，GO-LSD）在训练阶段汇集各解码层的匈牙利匹配结果，构造跨层定位匹配集合，同时保留分类监督中的一对一分配。最后一层的边界偏移分布作为软标签，监督浅层对同一查询的偏移分布预测。解耦蒸馏焦点损失（Decoupled Distillation Focal，DDF）根据交并比为匹配预测加权，根据末层的分类置信度为未匹配预测加权。对于定位准确的匹配预测，即使其分类置信度较低，蒸馏监督仍能依据定位质量赋予相应权重\cite{TODO_CITE}。

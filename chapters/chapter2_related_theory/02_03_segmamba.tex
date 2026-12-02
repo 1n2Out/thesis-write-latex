@@ -1,0 +1,12 @@
+% !TeX root = ../../main.tex
+\subsection{SegMamba 网络架构}
+
+SegMamba 采用 U 形编码器—解码器结构，将三维卷积的局部特征提取与 Mamba 的长距离序列建模相结合。图~\ref{TODO_FIG} 给出了原始网络的整体结构。输入体数据先经过三维卷积形成初始特征，编码器再通过逐级下采样和三方向空间 Mamba（Tri-orientated Spatial Mamba，TSMamba）块提取多尺度特征。三维卷积解码器逐级上采样，并融合对应尺度的跳跃连接特征，最终由分割头输出体素级类别得分\cite{TODO_CITE}。
+
+每个 TSMamba 块先通过门控空间卷积（Gated Spatial Convolution，GSC）处理三维特征，再依次通过三方向 Mamba（Tri-orientated Mamba，ToM）和多层感知机（Multilayer Perceptron，MLP）更新特征。ToM 和 MLP 均在变换前进行层归一化（LayerNorm），并各自通过残差连接将变换结果与归一化前的特征相加\cite{TODO_CITE}。
+
+三维特征展平后，空间上相邻的位置可能在序列中相距较远。GSC 因此在序列化前聚合三维邻域信息。\(3\times3\times3\) 卷积分支提取局部特征，\(1\times1\times1\) 卷积分支提供同一位置的通道响应。两路输出逐元素相乘以调节局部响应，再经卷积融合并与模块输入相加\cite{TODO_CITE}。
+
+ToM 将三维特征分别按正向（forward）、反向（reverse）和跨切片（inter-slice）顺序组织为序列，并对每个序列进行 Mamba 建模。正向与反向扫描使同一空间位置可以接收来自原序列前后两侧的上下文，跨切片扫描为不同切片之间的信息传递提供另一种顺序。三个分支的输出按原空间位置对齐并相加，形成融合后的三维特征\cite{TODO_CITE}。
+
+特征级不确定性估计（Feature-level Uncertainty Estimation，FUE）在跳跃连接中调整各尺度编码特征。FUE 对同一空间位置的各通道响应求均值，经 Sigmoid 映射得到 \(p\)，再计算该位置的不确定性 \(u=-p\log p\)。随后，将该位置的各通道特征乘以 \(1-u\) 并与原特征相加，使估计不确定性较低的位置获得较大的增强系数。调整后的特征通过跳跃连接送入对应尺度的解码阶段\cite{TODO_CITE}。

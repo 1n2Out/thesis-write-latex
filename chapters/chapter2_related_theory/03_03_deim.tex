@@ -1,0 +1,19 @@
+% !TeX root = ../../main.tex
+\subsection{DEIM 匹配优化机制}
+
+DEIM（DETR with Improved Matching）是面向 DETR 系列检测器的训练优化框架，旨在通过增加正匹配数量和改善不同质量匹配的分类监督，加快模型收敛。前者由稠密一对一匹配（Dense One-to-One Matching，Dense O2O）实现，后者由匹配质量感知损失（Matchability-Aware Loss，MAL）实现\cite{TODO_CITE}。
+
+在式~\eqref{eq:chapter2-detr-matching} 所示的一对一分配中，若一幅训练图像含有 \(M\) 个真实目标，且查询数不少于 \(M\)，则正匹配的数量为 \(M\)。图像中的目标较少时，只有少量查询能够获得前景监督。Dense O2O 通过 Mosaic、MixUp 等训练数据增强，将来自多幅图像的目标及其标注合入一幅训练图像。增强图像中的每个标注实例仍通过匈牙利匹配分配给一个查询，且每个查询至多匹配一个实例。这样，在查询数足够的条件下，单幅训练图像中目标实例的增加会带来更多正匹配\cite{TODO_CITE}。
+
+正匹配数量增加后，部分匹配的预测框仍可能与标注框重叠较少。MAL 用匹配框的交并比调整分类监督。对一个查询的某一前景类别，设 \(p\) 为模型预测该类别的概率，\(y=1\) 表示该类别是匹配目标的类别，其余分类项取 \(y=0\)。当 \(y=1\) 时，\(q\) 为预测框与所匹配标注框的交并比（Intersection over Union，IoU），当 \(y=0\) 时取 \(q=0\)。设 \(\gamma>0\) 为调节软标签和负样本权重的指数，单个分类项的损失为\cite{TODO_CITE}
+\begin{equation}
+    \mathcal{L}_{\mathrm{MAL}}(p,q,y)=
+    \begin{cases}
+        -\bigl[q^{\gamma}\log p + (1-q^{\gamma})\log(1-p)\bigr], & y=1, \\
+        -p^{\gamma}\log(1-p), & y=0.
+    \end{cases}
+    \label{eq:chapter2-deim-mal}
+\end{equation}
+式~\eqref{eq:chapter2-deim-mal} 中，正样本以 \(q^\gamma\) 为软标签，损失项的权重为 \(1\)。即使匹配框的 IoU 为零，该项仍按 \(y=1\) 的分支计算。对于 IoU 较低的匹配，较小的软标签会惩罚过高的分类置信度。负样本项以 \(p^\gamma\) 加权，使前景预测概率较低的负样本对损失的贡献更小\cite{TODO_CITE}。
+
+DEIM-D-FINE 将上述训练策略应用于 D-FINE 检测器。训练阶段，DEIM 调整目标实例的数量和分类监督，D-FINE 通过 FDR 表示和修正边界偏移，并通过 GO-LSD 提供跨层定位监督。推理阶段，D-FINE 解码器输出类别得分和经 FDR 细化的边界框\cite{TODO_CITE}。
